@@ -1,0 +1,14 @@
+# Dependencies for live testing with serial_test.py
+# Install with: pip install -r requirements.txt
+
+numpy
+pandas
+scipy
+matplotlib
+EMD-signal
+tensorflow
+pyserial
+fastapi
+uvicorn
+seaborn
+scikit-learn

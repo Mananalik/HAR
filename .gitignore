@@ -1,0 +1,32 @@
+# Python cache and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE/editor temp files
+.vscode/
+.idea/
+tempCodeRunnerFile.py
+Untitled-1.py
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build and model artifacts
+artifacts/
+artifacts_ml/
+artifacts.zip
+*.h5
+*.joblib
+
+# Local datasets (large; keep local unless explicitly needed)
+data/
+
+# Local docs/binaries not required for source repo
+*.pdf

@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HAR Live Dashboard</title>
+  <style>
+    :root {
+      --bg: #0d0f14;
+      --panel: #141923;
+      --line: #1f2633;
+      --amber: #ffb547;
+      --teal: #2dd4bf;
+      --text: #d9e2f1;
+      --muted: #8a96aa;
+      --ok: #4ade80;
+      --bad: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Consolas", "Courier New", monospace;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      color: var(--amber);
+      letter-spacing: 1px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, #151b27, #111620);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      min-height: 160px;
+      opacity: 0.2;
+      transition: all .25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card.active {
+      opacity: 1;
+      border-color: var(--teal);
+      box-shadow: 0 0 0 1px rgba(45,212,191,.3), 0 0 25px rgba(45,212,191,.18);
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--amber);
+    }
+
+    .anim {
+      width: 100%;
+      height: 110px;
+      display: block;
+    }
+
+    .card .anim * { animation-play-state: paused !important; }
+    .card.active .anim * { animation-play-state: running !important; }
+
+    .float-dot { fill: #7dd3fc; animation: floatDot 2.4s ease-in-out infinite; }
+    .float-dot.d2 { animation-delay: .35s; }
+    .float-dot.d3 { animation-delay: .7s; }
+
+    .stick { stroke: #d1fae5; stroke-width: 4; stroke-linecap: round; fill: none; }
+    .walk-arm-l { transform-origin: 40px 48px; animation: swingArmL .8s linear infinite; }
+    .walk-arm-r { transform-origin: 60px 48px; animation: swingArmR .8s linear infinite; }
+    .walk-leg-l { transform-origin: 45px 74px; animation: swingLegL .8s linear infinite; }
+    .walk-leg-r { transform-origin: 55px 74px; animation: swingLegR .8s linear infinite; }
+
+    .stand-core { transform-origin: 50px 56px; animation: breathe 2.2s ease-in-out infinite; }
+
+    .jump-body { animation: jumpArc 1s ease-in-out infinite; }
+
+    .squat-body { animation: squatMove 1.4s ease-in-out infinite; }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--amber);
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 90px 1fr 50px;
+      align-items: center;
+      gap: 8px;
+      margin: 7px 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .track {
+      height: 12px;
+      border-radius: 999px;
+      background: #0f131b;
+      border: 1px solid #2a3446;
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--amber), var(--teal));
+      transition: width .3s linear;
+    }
+
+    canvas {
+      width: 100%;
+      height: 180px;
+      background: #0e121a;
+      border: 1px solid #2a3446;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .status {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+      margin-right: 6px;
+      background: var(--bad);
+      box-shadow: 0 0 8px rgba(239,68,68,.6);
+      vertical-align: middle;
+    }
+
+    .dot.live {
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(74,222,128,.7);
+    }
+
+    @keyframes floatDot {
+      0%,100% { transform: translateY(0px); opacity: .6; }
+      50% { transform: translateY(-10px); opacity: 1; }
+    }
+
+    @keyframes swingArmL {
+      0%,100% { transform: rotate(25deg); }
+      50% { transform: rotate(-25deg); }
+    }
+    @keyframes swingArmR {
+      0%,100% { transform: rotate(-25deg); }
+      50% { transform: rotate(25deg); }
+    }
+    @keyframes swingLegL {
+      0%,100% { transform: rotate(-20deg); }
+      50% { transform: rotate(20deg); }
+    }
+    @keyframes swingLegR {
+      0%,100% { transform: rotate(20deg); }
+      50% { transform: rotate(-20deg); }
+    }
+
+    @keyframes breathe {
+      0%,100% { transform: scale(1,1); }
+      50% { transform: scale(1.02,1.08); }
+    }
+
+    @keyframes jumpArc {
+      0%,100% { transform: translateY(0px); }
+      50% { transform: translateY(-18px); }
+    }
+
+    @keyframes squatMove {
+      0%,100% { transform: translateY(0px) scaleY(1); }
+      50% { transform: translateY(10px) scaleY(.88); }
+    }
+  </style>
+</head>
+<body>
+  <h1>HAR REAL-TIME DASHBOARD</h1>
+
+  <section class="grid" id="cards">
+    <article class="card" data-activity="Empty">
+      <h3>EMPTY</h3>
+      <svg class="anim" viewBox="0 0 100 100">
+        <circle class="float-dot" cx="35" cy="60" r="5"></circle>
+        <circle class="float-dot d2" cx="50" cy="45" r="5"></circle>
+        <circle class="float-dot d3" cx="65" cy="60" r="5"></circle>
+      </svg>
+    </article>
+
+    <article class="card" data-activity="Walking">
+      <h3>WALKING</h3>
+      <svg class="anim" viewBox="0 0 100 100">
+        <circle class="stick" cx="50" cy="26" r="8"></circle>
+        <line class="stick" x1="50" y1="34" x2="50" y2="58"></line>
+        <line class="stick walk-arm-l" x1="50" y1="44" x2="36" y2="54"></line>
+        <line class="stick walk-arm-r" x1="50" y1="44" x2="64" y2="54"></line>
+        <line class="stick walk-leg-l" x1="50" y1="58" x2="40" y2="78"></line>
+        <line class="stick walk-leg-r" x1="50" y1="58" x2="62" y2="78"></line>
+      </svg>
+    </article>
+
+    <article class="card" data-activity="Standing">
+      <h3>STANDING</h3>
+      <svg class="anim" viewBox="0 0 100 100">
+        <g class="stand-core">
+          <circle class="stick" cx="50" cy="24" r="8"></circle>
+          <line class="stick" x1="50" y1="32" x2="50" y2="62"></line>
+          <line class="stick" x1="50" y1="42" x2="37" y2="52"></line>
+          <line class="stick" x1="50" y1="42" x2="63" y2="52"></line>
+          <line class="stick" x1="50" y1="62" x2="42" y2="80"></line>
+          <line class="stick" x1="50" y1="62" x2="58" y2="80"></line>
+        </g>
+      </svg>
+    </article>
+
+    <article class="card" data-activity="Jumping">
+      <h3>JUMPING</h3>
+      <svg class="anim" viewBox="0 0 100 100">
+        <g class="jump-body">
+          <circle class="stick" cx="50" cy="24" r="8"></circle>
+          <line class="stick" x1="50" y1="32" x2="50" y2="56"></line>
+          <line class="stick" x1="50" y1="42" x2="34" y2="48"></line>
+          <line class="stick" x1="50" y1="42" x2="66" y2="48"></line>
+          <line class="stick" x1="50" y1="56" x2="38" y2="74"></line>
+          <line class="stick" x1="50" y1="56" x2="62" y2="74"></line>
+        </g>
+      </svg>
+    </article>
+
+    <article class="card" data-activity="squat">
+      <h3>SQUAT</h3>
+      <svg class="anim" viewBox="0 0 100 100">
+        <g class="squat-body">
+          <circle class="stick" cx="50" cy="24" r="8"></circle>
+          <line class="stick" x1="50" y1="32" x2="50" y2="56"></line>
+          <line class="stick" x1="50" y1="42" x2="38" y2="48"></line>
+          <line class="stick" x1="50" y1="42" x2="62" y2="48"></line>
+          <line class="stick" x1="50" y1="56" x2="40" y2="66"></line>
+          <line class="stick" x1="40" y1="66" x2="46" y2="78"></line>
+          <line class="stick" x1="50" y1="56" x2="60" y2="66"></line>
+          <line class="stick" x1="60" y1="66" x2="54" y2="78"></line>
+        </g>
+      </svg>
+    </article>
+  </section>
+
+  <section class="panels">
+    <div class="panel">
+      <h2>CONFIDENCE</h2>
+      <div id="bars"></div>
+    </div>
+    <div class="panel">
+      <h2>RSSI / SNR (LAST 60s)</h2>
+      <canvas id="trend" width="800" height="220"></canvas>
+    </div>
+  </section>
+
+  <section class="status">
+    <div><span id="stateDot" class="dot"></span><span id="stateText">Disconnected</span></div>
+    <div>Latency: <strong id="latencyVal">0.0 ms</strong></div>
+    <div>Port: <strong id="portVal">-</strong></div>
+    <div>Model: <strong id="modelVal">-</strong></div>
+    <div>Activity: <strong id="activityVal">Empty</strong></div>
+  </section>
+
+  <script>
+    const ACTS = ["Empty", "Walking", "Standing", "Jumping", "squat"];
+    const cards = Array.from(document.querySelectorAll('.card'));
+    const barsRoot = document.getElementById('bars');
+
+    const barEls = {};
+    ACTS.forEach(name => {
+      const row = document.createElement('div');
+      row.className = 'bar-row';
+      row.innerHTML = `<div>${name}</div><div class="track"><div class="fill"></div></div><div class="pct">0%</div>`;
+      barsRoot.appendChild(row);
+      barEls[name] = {
+        fill: row.querySelector('.fill'),
+        pct: row.querySelector('.pct')
+      };
+    });
+
+    const canvas = document.getElementById('trend');
+    const ctx = canvas.getContext('2d');
+    const pointsMax = 120;
+    const rssiData = [];
+    const snrData = [];
+
+    function setActiveCard(activity) {
+      cards.forEach(card => {
+        const on = card.dataset.activity === activity;
+        card.classList.toggle('active', on);
+      });
+      document.getElementById('activityVal').textContent = activity;
+    }
+
+    function updateBars(probabilities) {
+      ACTS.forEach(name => {
+        const val = Math.max(0, Math.min(1, Number(probabilities?.[name] ?? 0)));
+        barEls[name].fill.style.width = `${val * 100}%`;
+        barEls[name].pct.textContent = `${(val * 100).toFixed(1)}%`;
+      });
+    }
+
+    function drawTrend() {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = '#233046';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 5; i++) {
+        const y = (h - 20) * i / 5 + 10;
+        ctx.beginPath();
+        ctx.moveTo(10, y);
+        ctx.lineTo(w - 10, y);
+        ctx.stroke();
+      }
+
+      const minRSSI = rssiData.length ? Math.min(...rssiData) : -70;
+      const maxRSSI = rssiData.length ? Math.max(...rssiData) : -40;
+      const minSNR = snrData.length ? Math.min(...snrData) : 10;
+      const maxSNR = snrData.length ? Math.max(...snrData) : 40;
+
+      const pad = (minV, maxV) => {
+        if (maxV - minV < 1) return [minV - 1, maxV + 1];
+        const p = (maxV - minV) * 0.2;
+        return [minV - p, maxV + p];
+      };
+
+      const [rssiMinScaled, rssiMaxScaled] = pad(minRSSI, maxRSSI);
+      const [snrMinScaled, snrMaxScaled] = pad(minSNR, maxSNR);
+
+      const drawLine = (arr, color, minV, maxV) => {
+        if (arr.length < 2) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        arr.forEach((v, i) => {
+          const x = 10 + (w - 20) * (i / (pointsMax - 1));
+          const y = 10 + (h - 20) * (1 - (v - minV) / (maxV - minV));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        const last = arr[arr.length - 1];
+        const x = 10 + (w - 20) * ((arr.length - 1) / (pointsMax - 1));
+        const y = 10 + (h - 20) * (1 - (last - minV) / (maxV - minV));
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      drawLine(rssiData, '#ffb547', rssiMinScaled, rssiMaxScaled);
+      drawLine(snrData, '#2dd4bf', snrMinScaled, snrMaxScaled);
+
+      ctx.fillStyle = '#8a96aa';
+      ctx.font = '12px Consolas';
+      const rssiNow = rssiData.length ? rssiData[rssiData.length - 1] : -55;
+      const snrNow = snrData.length ? snrData[snrData.length - 1] : 28;
+      ctx.fillText(`RSSI ${rssiNow}`, 16, 20);
+      ctx.fillText(`SNR ${snrNow}`, 120, 20);
+    }
+
+    function setConnection(connected) {
+      const dot = document.getElementById('stateDot');
+      const text = document.getElementById('stateText');
+      dot.classList.toggle('live', connected);
+      text.textContent = connected ? 'Live' : 'Disconnected';
+    }
+
+    function applyPayload(data) {
+      setConnection(!!data.connected);
+      document.getElementById('latencyVal').textContent = `${Number(data.latency_ms ?? 0).toFixed(2)} ms`;
+      document.getElementById('portVal').textContent = data.port ?? '-';
+      document.getElementById('modelVal').textContent = data.model_path ?? '-';
+
+      const activity = data.activity ?? 'Empty';
+      setActiveCard(activity);
+      updateBars(data.probabilities ?? {});
+
+      rssiData.push(Number(data.rssi ?? -55));
+      snrData.push(Number(data.snr ?? 28));
+      if (rssiData.length > pointsMax) rssiData.shift();
+      if (snrData.length > pointsMax) snrData.shift();
+      drawTrend();
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const apiPort = params.get('api') || '8000';
+    const apiHost = params.get('host') || '127.0.0.1';
+    const streamUrl = `http://${apiHost}:${apiPort}/stream`;
+
+    const sse = new EventSource(streamUrl);
+    sse.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        applyPayload(data);
+      } catch (_) {}
+    };
+    sse.onerror = () => setConnection(false);
+
+    setActiveCard('Empty');
+    updateBars({ Empty: 1.0 });
+    drawTrend();
+  </script>
+</body>
+</html>

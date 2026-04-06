@@ -1,0 +1,1011 @@
+1 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+STAR: A Privacy-Preserving, Energy-Efficient Edge AI 
+Framework for Human Activity Recognition via Wi-Fi 
+CSI in Mobile and Pervasive Computing Environments 
+ 
+Kexing Liu 
+ 
+ Abstract— Human Activity Recognition (HAR) via Wi-Fi Channel 
+State Information (CSI) presents a privacy-preserving, contactless 
+sensing approach suitable for smart homes, healthcare monitoring, 
+and mobile IoT systems. However, existing methods often 
+encounter comput ational inefficiency, high latency, and limited 
+feasibility within resource -constrained, embedded mobile edge 
+environments. This paper proposes STAR (Sensing Technology 
+for Activity Recognition), an edge -AI-optimized framework that 
+integrates a lightweight neural architecture, adaptive signal 
+processing, and hardware -aware co-optimization to enable real -
+time, energy -efficient HAR on low -power embedded devices. 
+STAR incorporates a streamlined Gated Recurrent Unit (GRU) -
+based recurrent neural netwo rk, reducing model parameters by 
+33% compared to conventional LSTM models while maintaining 
+effective temporal modeling capability. A multi -stage pre -
+processing pipeline combining median filtering, 8th -order 
+Butterworth low -pass filtering, and Empirical Mo de 
+Decomposition (EMD) is employed to denoise CSI amplitude data 
+and extract spatial-temporal features. For on -device deployment, 
+STAR is implemented on a Rockchip RV1126 processor equipped 
+with an embedded Neural Processing Unit (NPU), interfaced with 
+an ESP32-S3-based CSI acquisition module. Experimental results 
+demonstrate a mean recognition accuracy of 93.52% across seven 
+activity classes and 99.11% for human presence detection, utilizing 
+a compact 97.6k -parameter model. INT8 quantized inference 
+achieves a processing speed of 33 MHz with just 8% CPU 
+utilization, delivering sixfold speed improvements over CPU -
+based execution. With sub-second response latency and low power 
+consumption, the system ensures real -time, privacy -preserving 
+HAR, offering a practi cal, scalable solution for mobile and 
+pervasive computing environments.  
+Index Terms— Wi-Fi CSI, Human Activity Recognition, Edge 
+AI, Privacy-Preserving Sensing, Embedded Edge Devices, Mobile 
+IoT 
+I. INTRODUCTION 
+In recent years, contactless human activity recognition (HAR) 
+has emerged as a crucial technology for a wide range of 
+applications, including smart homes [1, 2], health monitoring 
+[3], intelligent security [4], and smart city infrastructure [5, 6]. 
+These s ystems are gaining widespread adoption due to their 
+non-intrusive nature, operational flexibility, and broad 
+applicability in both residential and commercial environments, 
+encompassing office spaces, public transportation systems, and 
+densely populated pub lic venues. In domestic settings, non -
+contact HAR systems are particularly valuable for monitoring 
+elderly individuals and children [7, 8], enabling continuous 
+ 
+ 
+surveillance of daily activity patterns and providing early 
+detection of critical anomalies such as falls, irregular sleep 
+cycles, and prolonged inactivity. Such capabilities significantly 
+reduce the caregiving workload while improving home safety. 
+Furthermore, these systems support chronic disease 
+management through passive monitoring of vital parameters 
+such as respiratory rates and heart rate variability [9]. 
+In commercial domains, HAR technologies facilitate 
+customer demand analysis [10], optimize operational efficiency 
+in office environments [11], and enhance public safety by 
+enabling real-time detection of driver fatigue and distraction in 
+transportation sys tems [12, 13]. Likewise, these systems 
+contribute to crowd density analysis, abnormal behavior 
+detection, and infection risk assessment in public spaces [14]. 
+Healthcare institutions, including nursing homes and hospitals, 
+also leverage contactless monitor ing to enhance caregiving 
+efficiency, improve medical service quality, and reduce the 
+incidence of unanticipated events through real -time vital sign 
+detection [9, 15]. 
+Existing non -contact sensing techniques can be broadly 
+categorized into vision -based, IoT -based, and radiolocation -
+based approaches. Vision -based methods, employing far -
+infrared thermography [16], near -infrared gesture recognition 
+[17], and RGBD/visible -light cameras [18 –20], offer effective 
+activity tracking but are constrained by lighting conditions, 
+line-of-sight requirements, and privacy concerns. IoT -based 
+techniques infer human activities indirectly through 
+environmental changes, utilizing pressure se nsors, appliance 
+usage logs [2], and acoustic monitoring [21]. Radiolocation -
+based methods, including millimeter-wave radar [12, 22], ultra-
+wideband (UWB) systems [23, 24], and RFID -based skeleton 
+estimation [25], achieve motion capture by analyzing 
+electromagnetic wave propagation and reflection 
+characteristics. However, limitations such as multipath 
+interference, material penetration issues, and elevated hardware 
+costs impede their large-scale, low-cost deployment. 
+Wi-Fi channel state information (CSI) sensing has recently 
+attracted considerable attention for indoor HAR due to its 
+pervasive infrastructure, fine-grained channel characterization, 
+and minimal privacy risks. Unlike traditional Received Signal 
+Strength In dicator (RSSI) -based techniques, CSI captures 
+millisecond-level fluctuations in wireless channels, enabling 
+detailed motion characterization for diverse activities —from 
+gross motor movements like walking and running [30] to subtle 
+2 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+physiological phenomena such as breathing patterns [32] and 
+finger movements [31]. Its capacity for concurrent multi -user 
+tracking further enhances its suitability for multi-member smart 
+home environments [33], making it a practical, scalable 
+solution for real-time, non-invasive human monitoring. 
+The growing adoption of edge computing has accelerated 
+the migration of HAR systems from centralized cloud -based 
+infrastructures to decentralized, on -device implementations. 
+Edge computing architectures offer key advantages in latency 
+reduction, bandwidth savings, and privacy preservation —
+factors particularly critical for real -time surveillance and 
+sensitive healthcare scenarios. However, conventional Wi -Fi 
+sensing systems rely heavily on PCs or cloud servers for model 
+training and inference, presenting cha llenges related to 
+deployment complexity, network dependency, and data privacy. 
+While emerging studies have investigated offline Wi-Fi sensing 
+on edge devices, most have merely adapted existing PC -based 
+models without optimizing for the computational, memory, and 
+energy constraints inherent to embedded edge computing 
+platforms. 
+ 
+ 
+Fig. 1. System overview of STAR, integrating digital signal processing techniques and deep learning models for edge WiFi sensing. 
+To address these limitations, this paper proposes STAR 
+(Sensing Technology for Activity Recognition), a novel Wi -Fi 
+CSI sensing system specifically designed for low -power, 
+resource-constrained embedded edge devices. As illustrated in 
+Fig. 1, STAR integrate s classical digital signal processing 
+pipelines with lightweight deep learning architectures. Noise 
+suppression and dimensionality reduction are achieved through 
+median filtering, low-pass Butterworth filtering, and empirical 
+mode decomposition (EMD). For inference, we introduce an 
+attention-augmented gated recurrent unit (GRU) neural 
+network to enhance temporal feature modeling while 
+maintaining computational efficiency. System -level 
+optimizations include vectorized -C code acceleration, ARM 
+NEON instructio n integration, lock -free queues for latency -
+critical operations, and 8 -bit quantized inference to support 
+high-throughput, low -power execution. Moreover, by 
+offloading inference workloads to an embedded neural 
+processing unit (NPU), STAR achieves real -time processing 
+speeds up to 33 MHz while preserving inference accuracy. 
+The remainder of this article is organized as follows: 
+Section II reviews related work in Wi -Fi-based HAR and 
+embedded edge sensing systems. Section III details the design 
+of the proposed system, including data acquisition, signal 
+processing, and inference modules. Section IV presents the 
+experimental setup, covering data collection environments, 
+model deployment configurations, and evaluation metrics. 
+Section V concludes with a summary of findings and directions 
+for future research. 
+II. RELATED WORKS 
+A. What is the best way to process CSI data? 
+Deng et al. employed a Convolutional Neural Network  
+(CNN)-based deep learning approach for Human Activity 
+Recognition (HAR) using WiFi Channel State Information  
+HAR via WiFi CSI signals [3 4]. They proposed a lightweight 
+deep learning model, WiLDAR, which processes CSI data 
+through a CNN after dedicated pre-processing and feature 
+extraction stages. 
+In a different approach, Hernandez et al. explored federated 
+learning (FL) for processing WiFi CSI signals [3 5]. Their 
+framework, WiFederated, collaboratively trains machine 
+
+3 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+learning models across multiple edge devices while 
+safeguarding user privacy. Specifically, WiFederated enables 
+each client to train locally on a subset of data and share only 
+updated model parameters with a central server for aggregation, 
+thereby reducing privacy risks associated with centralized raw 
+data uploads. 
+B. Recent Advances in CSI-Based HAR 
+Hernandez and Bulut [3 6] investigated the feasibility of 
+WiFi sensing systems on edge devices, and analysed signal 
+processing challenges and techniques. Through an extensive 
+literature survey, they summarized commonly used signal 
+processing methods and validated their effectiveness in HAR 
+tasks of varying complexity. Their work provides a solid 
+theoretical and practical foundation for the application of CSI 
+in HAR. 
+Meanwhile, Deng et al. [3 4] further advanced the field by 
+proposing WiLDAR, a lightweight model that combines 
+stochastic convolutional kernels, depthwise separable 
+convolutions, and residual structures. This architecture 
+effectively reduces the network parameters and training time 
+while achieving high accuracy, reinforcing the potential of CSI-
+based HAR on resource-constrained platforms. 
+The WiFederated framework [3 5] represents another 
+significant contribution, integrating WiFi sensing with 
+federated learning to enable collaborative model training across 
+multiple edge locations while preserving data privacy. By 
+avoiding raw CSI data transfer, this approach enhances m odel 
+robustness and adaptability across diverse environments. 
+Additionally, a study in [2 7] introduced a methodology for 
+highly accurate through -the-wall wireless sensing using CSI 
+and low-cost hardware. Using a Raspberry Pi 4B with an ALFA 
+AWUS1900 adapter, and leveraging Nexmon firmware to 
+extract CSI data, the authors applied deep learning m odels 
+based on RNN and LSTM, achieving up to 97.5% classification 
+accuracy even in challenging non -line-of-sight (nLoS) 
+scenarios. 
+Furthermore, [3 7] presented an innovative method 
+applying which image processing techniques are employed to 
+WiFi CSI-based HAR. By converting CSI data into RGB image 
+representations and employing edge detection filters (Canny, 
+Sobel, Prewitt, and LoG), they utilized 2D CN Ns for 
+classification of edge devices, improving both accuracy and 
+training time. This work highlights how signal processing 
+techniques can optimize model performance while reducing 
+computational demands in edge deployments. 
+In response to these developments, we propose a 
+lightweight architecture specifically designed for edge 
+computing environments. Our approach reduces the number of 
+model parameters and computational complexity, incorporates 
+an efficient network structure, a nd eliminates complex pre -
+processing steps by enabling end -to-end learning directly from 
+raw CSI data. This design enhances inference speed and 
+scalability while maintaining competitive accuracy across 
+multiple deployment scenarios, offering a practical an d 
+advanced solution for edge-based WiFi HAR. 
+III. METHODOLOGY 
+In this section, we present the specific structure of STAR. 
+First, we introduce the data pre -processing of the proposed 
+network. Then, the inference method and the classification 
+module in STAR are subsequently analysed. 
+A. Data Pre-processing 
+In the study of WiFi signal sensing (WiFi Sensing), pre-
+processing and feature extraction of channel state information 
+(CSI) data are crucial steps. These steps not only help to 
+improve the accuracy of subsequent machine learning models, 
+but also enhance the robustness of the system. The pre-
+processing flow of channel state information (CSI) is 
+constructed through a multi -stage signal processing technique 
+with a methodological basis derived from communication 
+theory and a nonlinear signal processing framework. 
+1). Calculation of CSI magnitude 
+Firstly, CSI data are converted into magnitude information 
+because magnitude information is more sensitive to small 
+changes in the physical environment. The CSI magnitude value 
+is obtained via complex domain transformation computation, 
+i.e., modulo the com plex channel response of each subcarrier. 
+The CSI magnitude A(i) can be computed as follows: 
+ 
+|𝐴(𝑖)| = √(ℎ𝑟(𝑖))
+2
++ (ℎ𝑖(𝑖))
+2
+, 
+                         (1) 
+where ℎ𝑟(𝑖) and ℎ𝑖(𝑖) denote the real and imaginary parts of 
+the ith subcarrier, i.e., the in-phase and quadrature components, 
+respectively. This step is based on the fact that the amplitude 
+property of the complex signal makes it effective in retaining 
+the main energy information of the signal while removing the 
+possible noise in the phase information. The amplitude 
+information is more robust to multipath effects and hardware 
+noise than the phase information is. 
+2). Median Filtering 
+Median filtering is performed on the CSI amplitude data to 
+remove outliers in the data. The median filtering stage uses a 
+nonlinear sliding window algorithm to replace the value of each 
+sampling point with the median of the data in the 
+neighbourhood, and selects the median value within the data 
+window as the output, thus effectively suppressing noise and 
+impulse interference while preserving the sharpness 
+characteristics of the action signal. For a sliding window of 
+length w=2k+1 ( k is the window radius), t he CSI amplitude 
+signal is a discrete time series x(n), and the median filtered 
+output y(n) can be expressed as: 
+ 
+𝑦(𝑛) = median{𝑥(𝑚)|𝑚 ∈ [𝑛 − 𝑘, 𝑛 + 𝑘]}, 
+        (2) 
+where the median {} denotes the median -taking operation. 
+Boundary processing at the beginning and end of the signal is 
+performed by reducing the window length, which is {0, n+k} if 
+n<k. Median filtering is chosen for its properties with respect 
+to the preservation of information at the edges of the signal, 
+4 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+avoiding the blurring effect of mean filtering, as well as for its 
+effective rejection of non -Gaussian noise (e.g., bursts of 
+interference). 
+3). Low-pass filtering via an 8th-order Butterworth filter 
+In this step, we process the signal via an 8 th-order 
+Butterworth low-pass filter, which is used to further smooth the 
+CSI signal further and remove the high -frequency noise. 
+Butterworth filters are known for their flatness of frequency 
+response in the passband and are suitable for application 
+scenarios where the low -frequency component of the signal 
+needs to be maintained. For an 8th -order Butterworth filter, the 
+amplitude squared response equation is in Eqn. 3: the 
+magnitude squared function of the Butterworth filter 
+characterizes how the filter atte nuates frequencies relative to 
+the cut-off frequency 𝜔c, with the higher the order, the steeper 
+the attenuation outside the passband. 
+ 
+|𝐻(𝑗𝜔)|2 = 1
+1 + ( 𝜔
+𝜔𝑐)
+16 , 
+                             (3) 
+where, ω: is the angular frequency (rad/s), and ωc: is the cut-off 
+angular frequency that determines the demarcation between the 
+passband and stopband.16=2 N, where N=8; the higher the 
+filter order N is, the steeper the transition band. In the passband 
+(ω<ωc), the amplitude response is as flat as possible; in the 
+stopband (ω>ωc), the amplitude decays rapidly. The poles of a 
+Butterworth filter lie on the unit circle of the complex plane and 
+are uniformly distributed. For an 8 th-order filter, the pole 
+equation is: 
+𝑝𝑘 = 𝑒
+𝑗(𝜋
+2+(2𝑘+1)𝜋
+2𝑁 )
+, 𝑘 = 0,1, … ,7, 
+        (4) 
+where 𝑝𝑘: complex coordinates of the kth pole, j: imaginary unit, 
+and the poles are uniformly distributed on the unit circle to 
+ensure that the amplitude response is maximally flat in the 
+passband. The normalized low -pass filter design steps are 
+divided into: normalizing  as follows: normalize the cut -off 
+frequency: make ωc=1, and design the prototype filter. 
+Denormalization: mapping the prototype filter to the actual cut-
+off frequency via frequency transformation ωc. The bilinear 
+transformation compensates for the nonlinearity of the 
+frequency response by mapping the analogue frequency to the 
+digital frequency through nonlinear frequency compression, 
+which serves to convert the analogue transfer function H(s) to 
+the digital transfer function H(z): 
+ 
+𝑠 = 2
+𝑇 ⋅ 𝑧 − 1
+𝑧 + 1 , 
+                                    (5) 
+T: sampling period (related to the CSI signal sampling rate),  z: 
+digital domain complex variable (z=ejω). The transfer function 
+of the final digital filter is as follows: 
+ 
+𝐻(𝑧) =
+∑ 𝑏𝑘𝑧−𝑘8
+𝑘=0
+1 + ∑ 𝑎𝑘𝑧−𝑘8
+𝑘=1
+. 
+                             (6) 
+The numerator is calculated via the scipy.signal.butter 
+function ( 𝑏𝑘 ), and the denominator ( 𝑎𝑘 ) coefficients are 
+calculated. 
+Real-time computation is achieved by processing the CSI 
+amplitude signal with difference equations, where each output 
+sample y[n] is obtained via weighted summation of the current 
+input x[n] and the historical inputs and outputs. The difference 
+equation of the filter is given by: 
+𝑦[𝑛] = ∑ 𝑏𝑘𝑥[𝑛 − 𝑘]
+8
+𝑘=0
+− ∑ 𝑎𝑘𝑦[𝑛 − 𝑘]
+8
+𝑘=1
+. 
+          (7) 
+Each output sample y[n] is obtained via weighted 
+summation of the current input x[n] and historical inputs and 
+outputs. x[n-k]: past value of the input signal. y[n-k]: past value 
+of the output signal 
+The frequency response needs to be verified after design: 
+ 
+𝐻(𝑒𝑗𝜔) =
+∑ 𝑏𝑘𝑒−𝑗𝜔𝑘8
+𝑘=0
+1 + ∑ 𝑎𝑘𝑒−𝑗𝜔𝑘8
+𝑘=1
+, 
+         (8) 
+ω: digital corner frequency (range: 0≤ω<π). Usually, a 
+Butterworth filter passband without ripple is used.  Stopband 
+attenuation (8 th-order provides at least 48dB/decade 
+attenuation). 
+4). EMD decomposition to remove high -frequency 
+components 
+The empirical modal decomposition (EMD) technique is 
+employed in the context of competing for nonlinear non -
+smoothed signal features. This technique involves the 
+decomposition of the CSI signal to eliminate high -frequency 
+components. EMD is a method of signal decomposition method 
+that is adaptive in nature. It is capable of decomposing a 
+nonlinear, non-smoothed signal into a series of intrinsic modal 
+functions (IMFs). Each IMF represents fluctuations in the 
+signal at different frequency scales. The removal of high -
+frequency IMF components allows for the subsequent 
+smoothing of the CSI signal, thereby enhancing the efficacy of 
+feature extraction. The process of EMD decomposition can be 
+delineated as follows: 
+𝑥(𝑡) = ∑ IMF𝑖(𝑡)
+𝑛
+𝑖=1
++ 𝑟𝑛(𝑡), 
+       (9) 
+where x(t) is the original signal, IMFi(t) is the ith-order high -
+frequency to low -frequency Eigen mode  function, and 
+r</a6>n(t) is the residual signal. The process of signal 
+reconstruction with its core equation 
+ 
+𝑥filtered(𝑡) = ∑ IMF𝑖(𝑡)
+𝑛
+𝑖=𝑘
++ 𝑟𝑛(𝑡). 
+   (10) 
+where k is the retained IMF starting order, and the filtering 
+intensity is directly controlled by adjusting the value of k 
+5 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+without complex parameter settings. In practice, high -
+frequency noise is usually located in the first few orders, and 
+you can choose to remove the first few high -frequency IMF 
+components can be removed as needed to smooth the signal. 
+The core of EMD decomp osition is to decompose the signal 
+into IMF components through a "filtering" process. Although 
+there is no explicit mathematical formula for EMD 
+decomposition, the filtering process can be summarized in the 
+following steps: First, all local maxima and mini ma of the 
+signal are identified. Then the upper and lower envelopes are 
+subsequently constructed using cubic spline interpolation. The 
+mean value of the upper and lower envelopes is then calculated 
+and subtracted from the original signal to obtain a new si gnal. 
+The above steps are repeated until the stopping criterion of the 
+IMF is satisfied. Among the IMF components obtained by 
+EMD decomposition, the high -frequency component usually 
+contains noise information, whereas the low -frequency 
+component contains valid signal features. 
+5). Normalization 
+Finally, the pre-processed CSI data are normalized to 
+ensure that the input features have a uniform scale. 
+Normalization is an important step to improve the efficiency 
+and performance of machine learning model training, which can 
+improve the convergence speed and performance of the  
+machine learning model and make sure that different features 
+have the same weight in model training. Commonly used 
+normalization methods include min –-max normalization and Z 
+Z-score normalization. We use Min-Max normalization: 
+ 
+𝑥norm = 𝑛𝑜𝑟𝑚 𝑥 − 𝑥𝑚𝑖𝑛
+𝑥𝑚𝑎𝑥 − 𝑥𝑚𝑖𝑛
+, 
+   (11) 
+where 𝑥𝑚𝑖𝑛 and 𝑥𝑚𝑎𝑥 are the minimum and maximum values 
+of the signal, respectively. This operation removes the 
+magnitude difference so that the data distribution satisfies 𝑥norm 
+∈ [0, 1 </a9>], which conforms to the distributional 
+assumptions that most machine learning algorithms make about 
+the input data. 
+By performing magnitude calculation, median filtering, 
+low-pass filtering (using an 8 th-order Butterworth filter), and 
+EMD decomposition to remove high -frequency components, 
+and normalization on the CSI data to form perform complete 
+CSI pre-processing and feature extraction process, we obtain 
+the denoised CSI magnitude values. To reduce the 
+computational complexity and improve the model performance, 
+the amplitude values of the first 49 subcarriers are chosen to be 
+retained as feature inputs to the subs equent machine learning 
+model. These features not only remove the noise and high -
+frequency components, but also retain the key information in 
+the signal, providing effective inputs for subsequent activity 
+recognition or localization tasks. 
+B. Inferences Method 
+The gated recurrent unit (GRU) is a recurrent neural 
+network variant proposed by Cho et al.  [38][35], aiming that 
+aims to solve the vanishing gradient problem of traditional 
+RNNRNNs in long -sequence modelling. As shown in Fig. 2, 
+the GRU effectively regulates the information flow by 
+introducing a gating mechanism, which significantly reduces 
+the computational complexity while preserving the model 
+expressiveness. By simplifying the LSTM structure and 
+merging three gates (input gate, forget gate, and output gate) 
+into two gates (update gate and reset gate), the number of 
+parameters and computational complexity are reduced, while 
+retaining the ability to model long -term dependen cies, thus 
+providing a more advantageous computational efficiency while 
+still maintaining a high prediction accuracy. 
+The GRU structure consists of two primary gates: the 
+update gate ( zt, red) controls how much previous memory to 
+retain; the reset gate ( rt, blue) determines how much past 
+information to forget. The candidate hidden state (~ ht, green) 
+computes new memory content. Element -wise operations ( ⊙, 
+1-, +) facilitate information flow control. This simplified 
+architecture requires fewer parameters than LSTM while 
+maintaining comparable performance on sequential data tasks. 
+ 
+ 
+Fig. 2. GRU cell architecture. 
+ 
+Fig. 3. Algorithmic Pseudo-Code. 
+
+6 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+The GRU has multiple advantages over traditional RNNs 
+and LSTM. First, the simplified gating mechanism drastically 
+reduces the number of parameters and its reduces the 
+computational complexity by approximately 33% without 
+significantly affecting the model perf ormance [39][36]. 
+Empirical studies have shown that the GRU performs 
+comparably to the LSTM in a wide range of sequence 
+modelling tasks, but tends to perform better in small datasets 
+and tasks that require capturing short -term dependencies  
+[40][37]. In addition, the GRU has shorter computational paths 
+and smoother gradient flow, effectively mitigating the gradient 
+vanishing gradient problem [41][38]. 
+Empirical studies have shown that GRUs perform well in a 
+wide range of sequence modelling tasks. A large -scale 
+evaluation of more than 10,000 RNN architectures by 
+Jozefowicz et al. [39][36] showed revealed that the 
+performance of GRUs in language modelling tasks is 
+comparable to that of more complex models. In terms of 
+computational efficiency, a study by Britz et al. [42][39] found 
+revealed that the GRU is, on average about, approximately 25% 
+faster than the LSTM in training time, and is only about 1 -
+2%approximately 1 –2% less accurate in neural machine 
+translation tasks. 
+The GRU model effectively solves the long -term 
+dependency problem in traditional RNNs through its unique 
+gating mechanism and achieves excellent performance in a 
+variety of sequence modelling tasks. Its simplified structure not 
+only reduces computational c omplexity, but also alleviates the 
+gradient vanishing problem, making it an efficient choice for 
+processing sequence data. With the development of deep 
+learning, the GRU has become an important basic model for 
+time series data processing, providing strong support for many 
+cutting-edge applications. Fig. 3 shows the operation in 
+pseudocode. 
+IV . EXPERIMENTA TION 
+A. Data Acquisition 
+1). Acquisition device 
+In this study, the ESP32-S3 Dongle (Fig. 4) is employed as 
+the CSI data acquisition platform. ESP32 -S3 is a low -power, 
+compact microcontroller (MCU) that integrates a WiFi RF 
+transceiver, is compatible with the IEEE 802.11n standard and 
+supports both 20 MHz and 40 MHz bandwidth configurations. 
+It offers an accessible C/C++ development environment 
+alongside dedicated CSI data acquisition libraries. 
+For data collection, two ESP32 -S3 Dongles with different 
+firmware configurations are utilized: one operating as a 
+transmitter and the other operating as a receiver. Upon 
+activation, the transmitter autonomously initiates the 
+transmission of empty data pack ets. Concurrently, the receiver 
+establishes a connection with the transmitter and enters an 
+active state, receiving these packets and extracting the 
+associated CSI feature information. The receiver then 
+communicates with a PC via a serial port (Fig. 5), tr ansmitting 
+the CSI feature data at a rate of 100 frames per second. A 
+dedicated data capture application on the PC records the CSI 
+data in a LevelDB database for subsequent processing. 
+The data capture software (Fig. 6) systematically stores 
+raw CSI data at a frequency of 100 entries per second. Each 
+entry comprises a timestamp alongside auxiliary metadata such 
+as signal strength and device MAC addresses. However, this 
+study exclusively focuses on the CSI features themselves. 
+These features are stored sequentially in subcarrier order, 
+preserving both the real and imaginary coefficients for each CSI 
+entry. Additionally, the capture software interface enables real-
+time monitoring of sampling values during the data acquisition 
+process. 
+ 
+ 
+ 
+Fig. 4.  ESP32-S3 Dongle. 
+
+7 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+ 
+Fig. 5.  Connection diagram illustrating the setup of the transmitter, receiver, and PC.  
+ 
+Fig. 6.  User interface of the data capture software displaying the real-time data logs being recorded. 
+ 
+2). Data Acquisition Environment 
+A relatively empty room was selected for the experiment, 
+where the transmitter and receiver were positioned at different 
+locations. A camera was used to continuously record the scene, 
+with time stamps on the video to help identify and differentiate 
+various actions. The volunteers performed several distinct 
+actions between the transmitter and receiver, as illustrated in 
+Fig. 7. 
+ 
+
+8 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+ 
+Fig. 7.  Live view of the data acquisition environment, showing the positioning of the transmitter, receiver, and volunteer 
+performing actions. 
+3). Data overview 
+The parameters of the receiver side of the collector are 
+configured as follows: 
+ 
+.lltf_en = true, 
+.stbc_htltf_en = false, .stbc_htltf2_en = false, . 
+.stbc_htltf2_en = false, 
+.ltf_merge_en = true, . 
+.channel_filter_en = false, . 
+.channel_filter_en = false, .manu_scale = false, . 
+.shift = false, 
+ 
+In this experiment, the Legacy Long Training Fieldlegacy 
+long training field (LLTF) is activated, with the filter disabled. 
+The channel bandwidth is set to 20 MHz, and each transmission 
+of CSI data contains 52 subcarriers, each organized as "real -
+virtual" coefficients, resulting in 104 coefficients per data group. 
+The data are transmitted at a frequency of 100 Hz, meaning that 
+a new set of data is sent every 10 ms. 
+Volunteers perform seven different postures: lying down, 
+falling, walking, picking up, running, sitting down, and 
+standing up, along with a "no one" state, totalling 200,000 data 
+groups. The entire dataset has a size of 104×200,000×200000. 
+B. Data Pre-processing 
+The pre-processing of the CSI data begins by calculating 
+the amplitude values of the CSI data. Afterward, both median 
+filtering and low-pass filtering are applied to the amplitude data 
+using an 8 th-order Butterworth filter to remove noise and 
+smooth the signal. Finally, empirical mode decomposition 
+(EMD) is employed to extract and remove high -frequency 
+components from the data, enhancing the signal quality for 
+further analysis. 
+
+9 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+ 
+Fig. 8.  Amplitude of the CSI data before pre-processing. 
+ 
+Fig. 9.  Amplitude of the CSI data after median and low-pass filtering. 
+ 
+Fig. 10. Amplitude of the CSI data after high-frequency component removal using EMD. 
+
+10 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+C. Model Training 
+1). Training dataset preparation 
+The pre-processed training set consists of 49 features, 
+derived from 160,000 out of 2 00,000 sets of data. The data are 
+grouped into 200 samples per batch to ensure that all actions 
+within each group are consistent. As a result, the training set has 
+dimensions of 49× 200× 80049, corresponding to 7 gesture 
+categories and two states (manned and unmanned). All the data 
+are l abelled appropriately and undergoes normalization. The 
+remaining data are grouped similarly and used as the test set. 
+2). network structure 
+As illustrated in Fig. 11, the network uses a 3 -layer GRU 
+architecture within a recurrent neural network (RNN). To 
+enhance the system's robustness, the detection of occupied and 
+unoccupied states is incorporated. This helps distinguish noise 
+signals from a ction signals during unoccupied states, reducing 
+the risk of false alarms in action classification. By replacing 
+LSTM with a GRU, the network structure is simplified, which 
+lowers computational demands and facilitates easier 
+deployment on edge devices. Cro ss-entropy is used as the loss 
+function for both person presence detection and action 
+classification. 
+3). Model Training 
+The training framework is implemented using PyTorch. 
+The batch size is set to 200, representing the group size, with 
+200 iterations in total. The model achieves an average 
+classification accuracy of 93.52% across 80,000 test samples. 
+The classification acc uracy for each category is shown in 
+TABLE I. 
+ 
+TABLE I  
+MODEL CLASSIFICATION ACCURACY 
+Class of activity Accuracy 
+lie down 96.12% 
+fall 85.22% 
+walk 90.11% 
+pickup 94.55% 
+run 88.71% 
+sit down 96.90% 
+stand up 97.46% 
+Have person or No person 99.11% 
+ 
+ 
+Fig. 11. Network topology of STAR, featuring a multi -layer 
+GRU architecture for action classification and person 
+presence detection. 
+D. Edge Computing 
+1). Hardware Platform 
+Traditional CSI sensing systems typically rely on the 
+computational resources of PCs or the cloud infrastru cture, 
+which introduce  significant concerns regarding data privacy, 
+deployment complexity, and associated costs. To address these 
+challenges, we propose an offline deployment method that 
+utilizes portable hardware devices for model inference, 
+eliminating the dependency on PCs a nd cloud services. This 
+approach enhances the practicality of WiFi sensing 
+technologies in real-world engineering applications. 
+Recent studies have explored the application of edge 
+computing to WiFi sensing, with implementations using MCU- 
+or CPU-based platforms such as Raspberry Pi and ESP32, as 
+well as GPU-based solutions such as the Jetson series of single-
+board computers. Howev er, we argue that the computational 
+power of the former is insufficient to ensure real -time data 
+processing while maintaining inference accuracy. In contrast, 
+while the latter provides substantial computational power, its 
+large size and high power consumpt ion hinder its deployment 
+in field applications. Furthermore, both the Raspberry Pi and 
+Jetson devices lack integrated CSI data capture modules, 
+necessitating the use of external receivers, which further 
+complicates deployment. 
+In our experiments, we utilize a custom -built hardware 
+platform based on the Rockchip RV1126 processor, which 
+integrates the ESP32 -S3, allowing for seamless CSI data 
+acquisition and processing within a single device. A key feature 
+of th e RV1126 is its internal neural processing unit (NPU), 
+
+11 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+which is capable of 2 TOPS ( tera operations per second), 
+enabling real -time inference without overburdening the CPU 
+(Fig. 12). This integration significantly improves the efficiency 
+and convenience of deploying WiFi sensing technology in 
+practical applications. 
+ 
+ 
+Fig. 12. RV1126-based edge hardware. 
+2). Performance Evaluation 
+The proposed network comprises 97,616 weight 
+parameters, with the core pre-processing and RNN inference 
+computations implemented in vectorized C. The performance 
+evaluation of our network is summarized in Table II. 
+In CPU mode, the performance is assessed under both the 
+FP16 and INT8 quantization formats, using a 1.5 GHz Cortex -
+A7 processor integrated within the RV1126 platform. When 
+switching to the NPU mode, the model undergoes INT8 
+quantization via Rockchip's tool chains, resulting in a test 
+inference speed of 33 MHz. This represents a six -fold increase 
+in performance compared to that of the CPU mode. 
+Furthermore, in the NPU mode, the CPU is solely engaged in 
+data pre-processing, reducing its occupancy to 8%. Notably, the 
+use of INT8 quantization does not significantly impact the 
+inference accuracy, thereby balancing enhanced computational 
+efficiency with minimal loss in performance. 
+ 
+TABLE II  
+PERFORMANCE EVAULATIONEVALUATION IN FP16 
+AND INT8 QUANTIZATION MODES 
+ 
+Quantization 
+Accuracy 
+Required 
+Arithmetic 
+Power 
+Reasoning 
+Speed 
+CPU 
+Occupancy 
+INT8 48Mflops 5000KHz 28% 
+FP16 166Mflops 1800KHz 56% 
+V. CONCLUSION 
+This study introduces a novel approach for Wi -Fi CSI -
+based human activity recognition (HAR) by leveraging a 3 -
+layer GRU-based recurrent neural network (RNN) architecture. 
+The proposed model achieves high classification accuracy with 
+minimal computational c omplexity, making it well - suited for 
+deployment on resource-constrained edge devices. To meet the 
+real-time inference demands, we implemented core 
+computations via vectorised C code, enabling the RV1126 
+platform to maintain a CSI sampling rate exceeding 1 00Hz100 
+Hz, ensuring efficient data processing and reliable performance 
+in practical environments. 
+Additionally, NPU (neural processing unit) acceleration 
+plays a crucial role in enhancing inference speed, achieving up 
+to six times the processing rate of CPU -based execution. 
+Offloading inference to the NPU significantly reduces CPU 
+utilization to just 8%, allowing the CPU to focus on other tasks, 
+such as data pre-processing. Notably, the adoption of INT8 
+quantization during model deployment did not compromise 
+accuracy, demonstrating the effectiveness of quantization in 
+improving computational efficiency without sacrificing 
+performance. 
+The proposed system integrates lightweight modelling, 
+hardware optimization, and adaptive signal processing 
+techniques to offer an efficient solution for real -time single -
+receiver Wi-Fi sensing. This work establishes a robust, privacy-
+preserving edge AI framework, capable of performing accurate 
+activity recognition without relying on cloud services, thus 
+addressing concerns related to data privacy and scalability in 
+real-world deployments. 
+By combining efficient model design, hardware 
+acceleration, and low-power deployment, our system represents 
+a significant advancement in the practical application of Wi -Fi 
+CSI sensing for edge AI. It lays the foundation for diverse use 
+cases in smart home monitoring, healthcare, and security 
+systems, offering a reliable and energy -efficient solution for 
+real-time activity recognition in privacy -conscious 
+environments. 
+REFERENCES 
+[1] D. Garcia -Gonzalez, D. Rivero, E. Fernandez -Blanco, 
+and M. R. Luaces, "A Public Domain Dataset for Real -
+Life Human Activity Recognition Using Smartphone 
+Sensors," Sensors (Basel, Switzerland), vol. 20, no. 8, p. 
+2200, 2020, doi: 10.3390/s20082200. 
+[2] Y . Du, Y . Lim, and Y . Tan, "A Novel Human Activity 
+Recognition and Prediction in Smart Home Based on 
+Interaction," Sensors (Basel, Switzerland), vol. 19, no. 20, 
+p. 4474, 2019, doi: 10.3390/s19204474. 
+[3] Y . J. Choo, G. W. Lee, J. S. Moon, and M. C. Chang, 
+"Application of nonnon -contact sensors for health 
+monitoring in hospitals: a narrative review," Frontiers in 
+medicine, vol. 11, p. 1421901, 2024, doi: 
+10.3389/fmed.2024.1421901. 
+[4] N. G, S. T, G. S, J. V , and N. V , "Suspicious Human 
+Activity Recognition," in 2024 10th International 
+Conference on Advanced Computing and 
+Communication Systems (ICACCS), 14 -15 March 2024 
+2024, vol. 1, pp. 2613 -2617, doi: 
+10.1109/ICACCS60874.2024.10716885. 
+[5] A. H. Alavi, P. C. Jiao, W. G. Buttlar, and N. Lajnef, 
+"Internet of Things-enabled smart cities: State-of-the-art 
+
+12 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+and future trends," Measurement, vol. 129, pp. 589 -606, 
+Dec 2018, doi: 10.1016/j.measurement.2018.07.067. 
+[6] K. Guizani and S. Guizani, "IoT Healthcare Monitoring 
+Systems Overview for Elderly Population," in 2020 
+International Wireless Communications and Mobile 
+Computing (IWCMC), 15-19 June 2020 2020, pp. 2005-
+2009, doi: 10.1109/IWCMC48107.2020.9148446. 
+[7] N. Y . Philip, J. J. P. C. Rodrigues, H. Wang, S. J. Fong, 
+and J. Chen, "Internet of Things for In -Home Health 
+Monitoring Systems: Current Advances, Challenges and 
+Future Directions," IEEE Journal on Selected Areas in 
+Communications, vol. 39, no. 2, pp. 30 0-310, 2021, doi: 
+10.1109/JSAC.2020.3042421. 
+[8] H. T. Yen, M. Kurosawa, T. Kirimoto, Y . Hakozaki, T. 
+Matsui, and G. Sun, "A medical radar system for nonnon-
+contact vital sign monitoring and clinical performance 
+evaluation in hospitalized older patients," Biomedical 
+Signal Processing and Control, vol. 7 5, p. 103597, 
+2022/05/01// 2022, doi: 
+https://doi.org/10.1016/j.bspc.2022.103597. 
+[9] C. Pham et al., "Effectiveness of consumer -grade 
+contactless vital signs monitors: a systematic review and 
+meta-analysis," Journal of Clinical Monitoring and 
+Computing, vol. 36, no. 1, pp. 41 -54, Feb 2022, doi: 
+10.1007/s10877-021-00734-9. 
+[10] H. D. Thai, Y . S. Seo, and J. H. Huh, "Enhanced 
+Efficiency in SMEs Attendance Monitoring: Low Cost 
+Artificial Intelligence Facial Recognition Mobile 
+Application," Ieee Access, vol. 12, pp. 184257 -184274, 
+2024, doi: 10.1109/access.2024.3504858. 
+[11] A. Mishra, S. Lee, D. Kim, and S. Kim, "In -Cabin 
+Monitoring System for Autonomous Vehicles," Sensors, 
+vol. 22, no. 12, p. 4360, 2022. [Online]. Available: 
+https://www.mdpi.com/1424-8220/22/12/4360. 
+[12] E. Dilek and M. Dener, "Computer Vision Applications 
+in Intelligent Transportation Systems: A Survey," Sensors, 
+vol. 23, no. 6, p. 2938, 2023. [Online]. Available: 
+https://www.mdpi.com/1424-8220/23/6/2938. 
+[13] P. Vashistha, R. K. Singh, S. Kumar, and M. Saxena, 
+"Advancements in Real-Time Social Distance Detection: 
+Harnessing AI and Computer Vision for Public Health 
+and Safety," in 2024 International Conference on 
+Intelligent Systems for Cybersecurity (ISCS), 3 -4 May 
+2024 2024, pp. 1 -5, doi: 
+10.1109/ISCS61804.2024.10581277. 
+[14] V . Bianchi, P. Ciampolini, and I. De Munari, "RSSI -
+Based Indoor Localization and Identification for ZigBee 
+Wireless Sensor Networks in Smart Homes," IEEE 
+transactions on instrumentation and measurement, vol. 
+68, no. 2, pp. 566 -575, 2019, doi: 
+10.1109/TIM.2018.2851675. 
+[15] W. Yongqing, G. Zongqing, W. Shuonan, and H. Ping, 
+"The temperature measurement technology of infrared 
+thermal imaging and its applications review," in 2017 
+13th IEEE International Conference on Electronic 
+Measurement & Instruments (ICEMI), 20 -22 Oct. 201 7 
+2017, pp. 401-406, doi: 10.1109/ICEMI.2017.8265833. 
+[16] T. Mantecón, C. R. Del -Blanco, F. Jaureguizar, and N. 
+García, "A real -time gesture recognition system using 
+near-infrared imagery," (in eng), PLoS One, vol. 14, no. 
+10, p. e0223320, 2019, doi: 
+10.1371/journal.pone.0223320. 
+[17] H. Kim, S. Lee, D. Lee, S. Choi, J. Ju, and H. Myung, 
+"Real-Time Human Pose Estimation and Gesture 
+Recognition from Depth Images Using Superpixels and 
+SVM Classifier," Sensors, vol. 15, no. 6, pp. 12410 -
+12427, 2015. [Online]. Available: 
+https://www.mdpi.com/1424-8220/15/6/12410. 
+[18] R. Bhardwaj, S. Kumar, and S. C. Gupta, "Human 
+activity recognition in real world," in 2017 2nd 
+International Conference on Telecommunication and 
+Networks (TEL -NET), 10-11 Aug. 2017 2017, pp. 1 -6, 
+doi: 10.1109/TEL-NET.2017.8343569. 
+[19] Tina, A. K. Sharma, S. Tomar, and K. Gupta, "Various 
+Approaches of Human Activity Recognition: A Review," 
+in 2021 5th International Conference on Computing 
+Methodologies and Communication (ICCMC), 8 -10 
+April 2021 2021, pp. 1668 -1676, doi: 
+10.1109/ICCMC51019.2021.9418226. 
+[20] S. Wang et al., "A novel ultrawultra -wideband 80 GHz 
+FMCW radar system for contactless monitoring of vital 
+signs," in 2015 37th Annual International Conference of 
+the IEEE Engineering in Medicine and Biology Society 
+(EMBC), 25 -29 Aug. 2015 2015, pp. 4978 -4981, doi: 
+10.1109/EMBC.2015.7319509. 
+[21] K. Ota, Y . Ota, M. Otsu, and A. Kajiwara, "Elderly ly -
+care motion sensor using UWB -IR," in 2011 IEEE 
+Sensors Applications Symposium, 22-24 Feb. 2011 2011, 
+pp. 159-162, doi: 10.1109/SAS.2011.5739786. 
+[22] J. Kolakowski, V . Djaja -Josko, and M. Kolakowski, 
+"UWB Monitoring System for AAL Applications," (in 
+eng), Sensors (Basel), vol. 17, no. 9, Sep 12 2017, doi: 
+10.3390/s17092092. 
+[23] J. Yang, Y . Liu, Z. Liu, Y . Wu, T. Li, and Y . Yang, "A 
+Framework for Human Activity Recognition Based on 
+WiFi CSI Signal Enhancement," International Journal of 
+Antennas and Propagation, vol. 2021, no. 1, p. 6654752, 
+2021, doi: https://doi.org/10.1155/2021/6654752. 
+[24] F. S. Abuhoureyah, Y . C. Wong, and A. S. B. Mohd Isira, 
+"WiFi-based human activity recognition through wall 
+using deep learning," Engineering Applications of 
+Artificial Intelligence, vol. 127, p. 107171, 2024/01/01// 
+2024, doi: 
+https://doi.org/10.1016/j.engappai.2023.107171. 
+[25] A. Zhuravchak, O. Kapshii, and E. Pournaras, "Human 
+Activity Recognition based on Wi -Fi CSI Data -A Deep 
+Neural Network Approach," Procedia Computer Science, 
+vol. 198, pp. 59 -66, 2022/01/01// 2022, doi: 
+https://doi.org/10.1016/j.procs.2021.12.211. 
+[26] R. Guo, H. Li, D. Han, and R. Liu, "Feasibility Analysis 
+of Using Channel State Information (CSI) Acquired from 
+Wi-Fi Routers for Construction Worker Fall Detection," 
+International journal of environmental research and 
+public health, vol. 20, no. 6, p. 49 98, 2023, doi: 
+10.3390/ijerph20064998. 
+[27] N. Damodaran, E. Haruni, M. Kokhkharova, and J. 
+Schäfer, "Device free human activity and fall recognition 
+using WiFi channel state information (CSI)," CCF 
+13 
+> REPLACE THIS LINE WITH YOUR MANUSCRIPT ID NUMBER (DOUBLE -CLICK HERE TO EDIT) < 
+ 
+transactions on pervasive computing and interaction 
+(Online), vol. 2, no. 1, pp. 1 -17, 2020, doi: 
+10.1007/s42486-020-00027-1. 
+[28] Z. Hao, Y . Duan, X. Dang, Y . Liu, and D. Zhang, "Wi-SL: 
+Contactless Fine -Grained Gesture Recognition Uses 
+Channel State Information," (in eng), Sensors (Basel), 
+vol. 20, no. 14, Jul 20 2020, doi: 10.3390/s20144025. 
+[29] S. Mosleh, J. B. Coder, C. G. Scully, K. Forsyth, and M. 
+O. Al Kalaa, "Monitoring Respiratory Motion With Wi -
+Fi CSI: Characterizing Performance and the 
+BreatheSmart Algorithm," (in eng), IEEE Access, vol. 10, 
+pp. 131932 -131951, 2022, doi: 
+10.1109/access.2022.3230003. 
+[30] Z. Dong, F. Li, J. Ying, and K. Pahlavan, "Indoor Motion 
+Detection Using Wi-Fi Channel State Information in Flat 
+Floor Environments Versus in Staircase Environments," 
+(in eng), Sensors (Basel), vol. 18, no. 7, Jul 6 2018, doi: 
+10.3390/s18072177. 
+[31] F. Deng, E. Jovanov, H. Song, W. Shi, Y . Zhang, and W. 
+Xu, "WiLDAR: WiFi Signal -Based Lightweight Deep 
+Learning Model for Human Activity Recognition," IEEE 
+internet of things journal, vol. 11, no. 2, pp. 2899 -2908, 
+2024, doi: 10.1109/JIOT.2023.3294004. 
+[32] S. M. Hernandez and E. Bulut, "WiFederated: Scalable 
+WiFi Sensing using Edge Based Federated Learning," 
+IEEE internet of things journal, vol. 9, no. 14, pp. 1 -1, 
+2022, doi: 10.1109/JIOT.2021.3137793. 
+[33] S. M. Hernandez and E. Bulut, "WiFi Sensing on the 
+Edge: Signal Processing Techniques and Challenges for 
+Real-World Systems," IEEE Communications surveys 
+and tutorials, vol. 25, no. 1, pp. 1 -1, 2023, doi: 
+10.1109/COMST.2022.3209144. 
+[34] H. Shahverdi, M. Nabati, P. Fard Moshiri, R. Asvadi, and 
+S. A. Ghorashi, "Enhancing CSI -Based Human Activity 
+Recognition by Edge Detection Techniques," 
+Information, vol. 14, no. 7, p. 404, 2023. [Online]. 
+Available: https://www.mdpi.com/2078-2489/14/7/404. 
+[35] K. Cho et al., "Learning Phrase Representations using 
+RNN Encoder -Decoder for Statistical Machine 
+Translation," ed. Ithaca: Cornell University Library, 
+arXiv.org, 2014. 
+[36] R. Jozefowicz, W. Zaremba, and I. Sutskever, "An 
+Empirical Exploration of Recurrent Network 
+Architectures," in 32nd International Conference on 
+Machine Learning, Lille, FRANCE, Jul 07-09 2015, vol. 
+37, in Proceedings of Machine Learning Research, 2015, 
+pp. 2342 -2350. [Online]. Available: <Go to 
+ISI>://WOS:000684115800248. [Online]. Available: 
+<Go to ISI>://WOS:000684115800248 
+[37] J. Chung, C. Gulcehre, K. Cho, and Y . Bengio, 
+"Empirical Evaluation of Gated Recurrent Neural 
+Networks on Sequence ModellingModeling," ed. Ithaca: 
+Cornell University Library, arXiv.org, 2014. 
+[38] R. Dey and F. M. Salem, "Gate -variants of Gated 
+Recurrent Unit (GRU) neural networks," 2017: IEEE, pp. 
+1597-1600, doi: 10.1109/MWSCAS.2017.8053243. 
+[39] D. Britz, A. Goldie, L. Minh-Thang, and Q. Le, "Massive 
+Exploration of Neural Machine Translation 
+Architectures," ed. Ithaca: Cornell University Library, 
+arXiv.org, 2017. 
